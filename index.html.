@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1452">
+<meta name="description" content="DannyTech Brain Challenge: a free educational general knowledge quiz.">
+<title>DannyTech Brain Challenge</title>
+<style>
+:root{--bg1:#1b1452;--bg2:#4527a0;--ink:#1d1b3a;--muted:#625f82;--primary:#6c3cf0;--yellow:#ffc933;--green:#12834a;--red:#c62f45;--easy:#12834a;--medium:#b45a00;--hard:#c62f45;--all:#6c3cf0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;min-height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--bg1),var(--bg2) 60%,#8e24aa) fixed;display:flex;justify-content:center;align-items:flex-start;padding:16px;overflow-x:hidden}
+main{width:100%;max-width:650px;margin:auto;position:relative;z-index:1}
+.screen{display:none;background:#fff;border-radius:24px;padding:22px 18px;box-shadow:0 18px 50px #0005}
+.screen.active{display:block}
+.center{text-align:center}
+.logo{font-size:62px}
+h1{font-size:clamp(28px,8vw,42px);line-height:1.1;color:var(--primary);margin:8px 0}
+h2{font-size:23px;margin-bottom:8px}
+p{color:var(--muted);line-height:1.5}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;cursor:pointer;min-height:48px;touch-action:manipulation;padding:10px}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.btn{width:100%;padding:13px;font-size:17px;margin-top:10px;background:var(--primary);color:white}
+.btn.alt{background:#ece8fb;color:var(--primary)}
+.btn.gold{background:var(--yellow);color:var(--ink)}
+.levels{display:grid;gap:10px;margin:16px 0 8px}
+.level{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 16px;color:white;background:var(--c)}
+.level .ico{font-size:27px}.level b{display:block;font-size:18px}.level small{display:block;font-weight:500;font-size:13px}
+.toggles{display:flex;gap:10px}.toggles button{flex:1;background:#ece8fb;color:var(--primary);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{padding:7px 12px;border-radius:99px;background:#ece8fb;font-weight:800;font-size:14px}
+.pill.tag{background:var(--c);color:white}
+.quit{min-height:40px;background:#fde7ea;color:var(--red);font-size:14px}
+.progress{height:11px;background:#e6e3f4;border-radius:99px;overflow:hidden;margin:14px 0 6px}
+.progress div{height:100%;width:0;background:linear-gradient(90deg,var(--primary),#e0409a);transition:width .3s}
+.meta{display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--muted)}
+#timer.low{color:var(--red)}
+#question{font-size:clamp(20px,5vw,26px);line-height:1.35;margin:18px 0;min-height:2.5em}
+.options{display:grid;gap:10px}
+.option{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;font-size:16px;background:#f4f2fd;color:var(--ink);border:2px solid #ddd7f7}
+.option span{flex:0 0 32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--primary);color:white}
+.option:disabled{cursor:default}.option.correct{background:#dcf7e8;border-color:var(--green)}.option.correct span{background:var(--green)}
+.option.wrong{background:#fde3e7;border-color:var(--red)}.option.wrong span{background:var(--red)}
+#feedback{min-height:48px;margin-top:12px;text-align:center;font-weight:700;line-height:1.5}
+#next{visibility:hidden}
+.stars{font-size:42px;letter-spacing:5px;color:#d9d5ea}.stars .on{color:var(--yellow)}
+.score{font-size:60px;font-weight:900;color:var(--primary);line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.stat{background:#f4f2fd;border-radius:12px;padding:10px 4px;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:21px;color:var(--ink)}
+#review{display:none;text-align:left;margin-top:14px}#review.show{display:block}
+.item{border-left:5px solid var(--green);background:#f7f6fd;border-radius:9px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.5}
+.item.miss{border-color:var(--red)}
+dialog{margin:auto;border:0;border-radius:20px;padding:22px;width:min(340px,90vw);text-align:center}
+dialog::backdrop{background:#0f0a2dbb}
+footer{text-align:center;color:#e7e1ff;font-size:12px;margin-top:12px}
+@media(min-width:650px){.screen{padding:30px}.levels,.options{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="welcome" class="screen active center">
+    <div class="logo" aria-hidden="true">🧠</div>
+    <h1>DannyTech<br>Brain Challenge</h1>
+    <p>Learn something new with every question.<br>Choose your level to begin.</p>
+    <div class="levels" id="levels"></div>
+    <div class="toggles">
+      <button type="button" id="soundBtn">🔊 Sound: On</button>
+      <button type="button" id="timerBtn">⏱️ Timer: On</button>
+    </div>
+    <button type="button" class="btn alt" id="howBtn">❓ How to play</button>
+  </section>
+
+  <section id="quiz" class="screen">
+    <div class="top">
+      <span class="pill tag" id="levelTag"></span>
+      <span class="pill">⭐ <span id="score">0</span></span>
+      <span class="pill">🔥 <span id="streak">0</span></span>
+      <button type="button" class="quit" id="quitBtn">✕ Quit</button>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" id="progress"><div id="bar"></div></div>
+    <div class="meta"><span id="count"></span><span id="timer"></span></div>
+    <h2 id="question"></h2>
+    <div class="options" id="options"></div>
+    <div id="feedback" aria-live="polite"></div>
+    <button type="button" class="btn" id="next">Next ➜</button>
+  </section>
+
+  <section id="results" class="screen center">
+    <div class="stars" id="stars" aria-hidden="true"></div>
+    <h2 id="verdict"></h2>
+    <div class="score" id="finalScore">0</div>
+    <p id="bestText"></p>
+    <div class="stats">
+      <div class="stat"><b id="sCorrect"></b>Correct</div>
+      <div class="stat"><b id="sPercent"></b>Accuracy</div>
+      <div class="stat"><b id="sStreak"></b>Best streak</div>
+    </div>
+    <button type="button" class="btn gold" id="replayBtn">🔁 Play again</button>
+    <button type="button" class="btn" id="reviewBtn">📖 Review answers</button>
+    <button type="button" class="btn alt" id="homeBtn">🏠 Change level</button>
+    <div id="review"></div>
+  </section>
+  <footer>DannyTech · Free educational game · No betting, no cash prizes</footer>
+</main>
+
+<dialog id="howDialog">
+  <h2>How to play</h2>
+  <p>Pick a level and tap one of four answers. Easy answers earn 10 points, Medium 15 and Hard 20. Three or more correct in a row earns a 5-point bonus. With the timer on, answer before it reaches zero.</p>
+  <button type="button" class="btn" id="howClose">Got it</button>
+</dialog>
+<dialog id="quitDialog">
+  <h2>Quit this game?</h2>
+  <p>Your current score will be lost.</p>
+  <button type="button" class="btn" id="stayBtn">Keep playing</button>
+  <button type="button" class="btn alt" id="leaveBtn">Quit to menu</button>
+</dialog>
+
+<script>
+"use strict";
+/* Each question: question, correct answer, three wrong answers, fun fact. */
+const BANK = {
+ easy:[
+ ["What is the capital city of Nigeria?","Abuja","Lagos","Kano","Ibadan","Abuja officially replaced Lagos as the capital in 1991."],
+ ["How many days are there in a leap year?","366","365","364","367","The extra day is 29 February."],
+ ["Which planet is known as the Red Planet?","Mars","Venus","Jupiter","Mercury","Iron oxide on its surface gives Mars its colour."],
+ ["Which is the largest ocean on Earth?","Pacific Ocean","Atlantic Ocean","Indian Ocean","Arctic Ocean","The Pacific is larger than all the land on Earth combined."],
+ ["Which gas do plants absorb from the air to make food?","Carbon dioxide","Oxygen","Nitrogen","Hydrogen","This process is called photosynthesis."],
+ ["How many sides does a hexagon have?","6","5","7","8","Honeycomb cells are hexagons."],
+ ["Which animal is the tallest living land animal?","Giraffe","Elephant","Camel","Ostrich","A giraffe can grow more than 5 metres tall."],
+ ["What is 9 × 8?","72","64","81","76","9 × 8 is the same as 8 × 10 minus 8."],
+ ["Which organ pumps blood around the human body?","Heart","Lungs","Liver","Kidney","Your heart beats about 100,000 times a day."],
+ ["What does a thermometer measure?","Temperature","Weight","Speed","Distance","Common units are Celsius and Fahrenheit."]
+ ],
+ medium:[
+ ["Which is the longest river in Africa?","The Nile","The Congo","The Niger","The Zambezi","The Nile flows north into the Mediterranean Sea."],
+ ["What is the chemical symbol for gold?","Au","Ag","Go","Gd","Au comes from the Latin word aurum."],
+ ["In which year did Nigeria gain independence?","1960","1957","1963","1966","Independence Day is celebrated on 1 October."],
+ ["What does CPU stand for in computing?","Central Processing Unit","Computer Personal Unit","Central Program Utility","Control Processing User","The CPU carries out a computer's instructions."],
+ ["Who wrote the novel Things Fall Apart?","Chinua Achebe","Wole Soyinka","Ngugi wa Thiong'o","Cyprian Ekwensi","It was first published in 1958."],
+ ["What is the largest organ of the human body?","Skin","Liver","Brain","Lungs","Skin protects you and helps control body temperature."],
+ ["What is the capital city of Japan?","Tokyo","Kyoto","Osaka","Hiroshima","Kyoto was Japan's capital for many centuries."],
+ ["What is the square root of 144?","12","14","11","16","12 multiplied by 12 equals 144."],
+ ["Which is the largest hot desert in the world?","Sahara","Kalahari","Gobi","Arabian","The Sahara stretches across North Africa."],
+ ["Which blood cells help the body fight infection?","White blood cells","Red blood cells","Platelets","Stem cells","Red cells carry oxygen; platelets help blood clot."]
+ ],
+ hard:[
+ ["Which is the smallest prime number?","2","1","3","0","2 is also the only even prime number."],
+ ["Which scientist proposed the three laws of motion?","Isaac Newton","Albert Einstein","Galileo Galilei","Niels Bohr","Newton published them in 1687."],
+ ["What is the hardest natural mineral?","Diamond","Quartz","Topaz","Corundum","Diamond scores 10 on the Mohs hardness scale."],
+ ["Which part of a cell is often called its powerhouse?","Mitochondrion","Nucleus","Ribosome","Golgi body","Mitochondria release energy from food."],
+ ["Who was the first African woman to win the Nobel Peace Prize?","Wangari Maathai","Ellen Johnson Sirleaf","Leymah Gbowee","Graça Machel","The Kenyan environmentalist won it in 2004."],
+ ["What is the binary number 1010 in decimal?","10","8","12","5","1010 means 8 plus 2."],
+ ["Which gas makes up most of Earth's atmosphere?","Nitrogen","Oxygen","Carbon dioxide","Argon","Nitrogen is about 78% of dry air."],
+ ["In which year did the Second World War end?","1945","1944","1918","1950","The war lasted from 1939 to 1945."],
+ ["What is the capital city of Australia?","Canberra","Sydney","Melbourne","Perth","Canberra was purpose-built as a compromise capital."],
+ ["Approximately how fast does light travel in a vacuum?","300,000 km per second","3,000 km per second","30,000 km per second","3,000,000 km per second","Sunlight reaches Earth in a little over 8 minutes."]
+ ]
+};
+const LEVELS={
+ easy:{name:"Easy",icon:"🌱",points:10,time:30},
+ medium:{name:"Medium",icon:"🚀",points:15,time:25},
+ hard:{name:"Hard",icon:"🔥",points:20,time:20},
+ all:{name:"Full Challenge",icon:"🏆"}
+};
+const $=id=>document.getElementById(id);
+const store={
+ get(k){try{return localStorage.getItem("dtbc_"+k)}catch(e){return null}},
+ set(k,v){try{localStorage.setItem("dtbc_"+k,v)}catch(e){}}
+};
+let soundOn=store.get("sound")!=="off";
+let timerOn=store.get("timer")!=="off";
+let game=null,tick=null,audio=null;
+
+function shuffle(a){
+ const x=a.slice();
+ for(let i=x.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [x[i],x[j]]=[x[j],x[i]];
+ }
+ return x;
+}
+function beep(notes){
+ if(!soundOn)return;
+ try{
+  audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+  audio.resume();
+  notes.forEach((f,i)=>{
+   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.11;
+   o.frequency.value=f;g.gain.setValueAtTime(.12,t);
+   g.gain.exponentialRampToValueAtTime(.001,t+.16);
+   o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.17);
+  });
+ }catch(e){}
+}
+function show(id){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));
+ window.scrollTo(0,0);
+}
+function bestKey(level){return "best_"+level+(timerOn?"_timed":"_relaxed")}
+function renderMenu(){
+ $("levels").innerHTML="";
+ Object.entries(LEVELS).forEach(([key,l])=>{
+  const total=key==="all"?30:10,best=store.get(bestKey(key));
+  const b=document.createElement("button");
+  b.type="button";b.className="level";b.style.setProperty("--c","var(--"+key+")");
+  const ico=document.createElement("span");ico.className="ico";ico.textContent=l.icon;
+  const words=document.createElement("span"),name=document.createElement("b"),small=document.createElement("small");
+  name.textContent=l.name;small.textContent=total+" questions · Best: "+(best===null?"—":best);
+  words.append(name,small);b.append(ico,words);b.onclick=()=>start(key);$("levels").appendChild(b);
+ });
+ $("soundBtn").textContent=soundOn?"🔊 Sound: On":"🔇 Sound: Off";
+ $("timerBtn").textContent=timerOn?"⏱️ Timer: On":"⏱️ Timer: Off";
+}
+function start(level){
+ const keys=level==="all"?["easy","medium","hard"]:[level];
+ const questions=keys.flatMap(k=>shuffle(BANK[k]).map(row=>({
+  text:row[0],answer:row[1],options:shuffle(row.slice(1,5)),fact:row[5],level:k
+ })));
+ game={level,questions,i:0,score:0,correct:0,streak:0,bestStreak:0,history:[],answered:false,left:0};
+ $("levelTag").textContent=LEVELS[level].name;
+ $("levelTag").style.setProperty("--c","var(--"+level+")");
+ $("score").textContent="0";$("streak").textContent="0";
+ beep([523,784]);show("quiz");ask();
+}
+function ask(){
+ const q=game.questions[game.i],n=game.questions.length;
+ game.answered=false;
+ $("count").textContent="Question "+(game.i+1)+" of "+n+(game.level==="all"?" · "+LEVELS[q.level].name:"");
+ $("bar").style.width=(game.i/n*100)+"%";
+ $("progress").setAttribute("aria-valuemax",n);
+ $("progress").setAttribute("aria-valuenow",game.i);
+ $("question").textContent=q.text;$("feedback").textContent="";
+ $("next").style.visibility="hidden";
+ $("next").textContent=game.i===n-1?"See results 🏁":"Next ➜";
+ $("options").innerHTML="";
+ q.options.forEach((value,i)=>{
+  const b=document.createElement("button");b.type="button";b.className="option";
+  const letter=document.createElement("span");letter.textContent="ABCD"[i];
+  b.append(letter,document.createTextNode(value));b.dataset.value=value;
+  b.onclick=()=>answer(value);$("options").appendChild(b);
+ });
+ game.left=LEVELS[q.level].time;runTimer();
+}
+function showTime(){
+ $("timer").textContent=timerOn?"⏱️ "+game.left+"s":"Relaxed mode";
+ $("timer").classList.toggle("low",timerOn&&game.left<=5);
+}
+function runTimer(){
+ clearInterval(tick);showTime();if(!timerOn)return;
+ tick=setInterval(()=>{
+  if(document.hidden||$("quitDialog").open)return;
+  game.left--;showTime();if(game.left<=0)answer(null);
+ },1000);
+}
+function answer(choice){
+ if(!game||game.answered)return;
+ game.answered=true;clearInterval(tick);
+ const q=game.questions[game.i],right=choice===q.answer;
+ let message;
+ if(right){
+  game.correct++;game.streak++;
+  game.bestStreak=Math.max(game.bestStreak,game.streak);
+  const bonus=game.streak>=3?5:0,gained=LEVELS[q.level].points+bonus;
+  game.score+=gained;message="✅ Correct! +"+gained+(bonus?" (streak bonus)":"");beep([660,880]);
+ }else{
+  game.streak=0;
+  message=(choice===null?"⏰ Time's up!":"❌ Not quite.")+" Answer: "+q.answer;beep([220,165]);
+ }
+ game.history.push({q,choice,right});
+ document.querySelectorAll(".option").forEach(b=>{
+  b.disabled=true;
+  if(b.dataset.value===q.answer)b.classList.add("correct");
+  else if(b.dataset.value===choice)b.classList.add("wrong");
+ });
+ $("score").textContent=game.score;$("streak").textContent=game.streak;
+ $("bar").style.width=((game.i+1)/game.questions.length*100)+"%";
+ $("progress").setAttribute("aria-valuenow",game.i+1);
+ $("feedback").textContent=message;
+ const fact=document.createElement("p");fact.textContent="💡 "+q.fact;$("feedback").appendChild(fact);
+ $("next").style.visibility="visible";
+}
+function finish(){
+ const n=game.questions.length,pct=Math.round(game.correct/n*100);
+ const stars=pct>=85?3:pct>=60?2:pct>=30?1:0;
+ $("stars").innerHTML=[0,1,2].map(i=>'<span class="'+(i<stars?"on":"")+'">★</span>').join("");
+ $("verdict").textContent=["Keep practising! 💪","Good effort! 👍","Great job! 🎉","Brain champion! 🏆"][stars];
+ $("finalScore").textContent=game.score;
+ const old=store.get(bestKey(game.level)),isBest=old===null||game.score>Number(old);
+ if(isBest)store.set(bestKey(game.level),game.score);
+ $("bestText").textContent=isBest?"points · New personal best!":"points · Your best: "+old;
+ $("sCorrect").textContent=game.correct+"/"+n;
+ $("sPercent").textContent=pct+"%";$("sStreak").textContent=game.bestStreak;
+ $("review").classList.remove("show");$("reviewBtn").textContent="📖 Review answers";$("review").innerHTML="";
+ game.history.forEach((h,i)=>{
+  const d=document.createElement("div");d.className="item"+(h.right?"":" miss");
+  const title=document.createElement("b");title.textContent=(i+1)+". "+h.q.text;
+  d.append(title,document.createElement("br"));
+  d.append(document.createTextNode(h.right?"✅ "+h.q.answer:"❌ You: "+(h.choice===null?"no answer":h.choice)+" · Correct: "+h.q.answer));
+  $("review").appendChild(d);
+ });
+ show("results");if(stars>=2)beep([523,659,784,1047]);
+}
+function home(){clearInterval(tick);game=null;renderMenu();show("welcome")}
+$("next").onclick=()=>{
+ if(!game||!game.answered)return;
+ game.i++;if(game.i<game.questions.length){ask()}else finish();
+};
+$("soundBtn").onclick=()=>{soundOn=!soundOn;store.set("sound",soundOn?"on":"off");renderMenu();beep([660])};
+$("timerBtn").onclick=()=>{timerOn=!timerOn;store.set("timer",timerOn?"on":"off");renderMenu()};
+$("howBtn").onclick=()=>$("howDialog").showModal();
+$("howClose").onclick=()=>$("howDialog").close();
+$("quitBtn").onclick=()=>$("quitDialog").showModal();
+$("stayBtn").onclick=()=>$("quitDialog").close();
+$("leaveBtn").onclick=()=>{$("quitDialog").close();home()};
+$("replayBtn").onclick=()=>start(game.level);
+$("homeBtn").onclick=home;
+$("reviewBtn").onclick=()=>{
+ const open=$("review").classList.toggle("show");
+ $("reviewBtn").textContent=open?"🙈 Hide answers":"📖 Review answers";
+};
+renderMenu();
+</script>
+</body>
+</html>
