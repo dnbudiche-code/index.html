@@ -54,6 +54,15 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 dialog{margin:auto;border:0;border-radius:20px;padding:22px;width:min(340px,90vw);text-align:center}
 dialog::backdrop{background:#0f0a2dbb}
 footer{text-align:center;color:#e7e1ff;font-size:12px;margin-top:12px}
+.player-field{width:100%;padding:13px;border:2px solid #e6e1f5;border-radius:12px;font:inherit;margin:14px 0 4px}
+.leader-wrap{margin:16px 0 4px;text-align:left;background:#f7f5ff;border-radius:14px;padding:13px}
+.leader-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.leader-head h2{font-size:18px;margin:0;color:var(--ink)}
+.leader-head button{min-height:36px;padding:6px 10px;background:#ece8fb;color:var(--primary);font-size:12px}
+.leader-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+.leader-table th,.leader-table td{text-align:left;padding:9px 5px;border-bottom:1px solid #e7e3f3;overflow-wrap:anywhere}
+.leader-table th{color:var(--muted);font-size:12px}
+.leader-note{font-size:12px;margin-top:8px}
 @media(min-width:650px){.screen{padding:30px}.levels,.options{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -64,7 +73,14 @@ footer{text-align:center;color:#e7e1ff;font-size:12px;margin-top:12px}
     <div class="logo" aria-hidden="true">🧠</div>
     <h1>DannyTech<br>Brain Challenge</h1>
     <p>Learn something new with every question.<br>Choose your level to begin.</p>
+    <label for="playerName" style="display:block;text-align:left;font-weight:700;margin-top:16px">Your player name</label>
+    <input id="playerName" class="player-field" maxlength="24" autocomplete="nickname" placeholder="Enter your name for the leaderboard">
     <div class="levels" id="levels"></div>
+    <section class="leader-wrap" aria-label="Global leaderboard">
+      <div class="leader-head"><h2>🌍 Global Top 10</h2><button type="button" id="refreshBoard">Refresh</button></div>
+      <div id="leaderboard"><p class="leader-note">Loading leaderboard...</p></div>
+      <p class="leader-note">Top scores from players using DannyTech Brain Challenge.</p>
+    </section>
     <div class="toggles">
       <button type="button" id="soundBtn">🔊 Sound: On</button>
       <button type="button" id="timerBtn">⏱️ Timer: On</button>
@@ -117,8 +133,13 @@ footer{text-align:center;color:#e7e1ff;font-size:12px;margin-top:12px}
   <button type="button" class="btn alt" id="leaveBtn">Quit to menu</button>
 </dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
+// Public browser key: safe to use with Row Level Security enabled in Supabase.
+const SUPABASE_URL = "https://zatiqaqnmhnrlbtokbij.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mQxnBhyr9_5vZ_Soj4H8pQ_M9txBsaL";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 /* Each question: question, correct answer, three wrong answers, fun fact. */
 const BANK = {
  easy:[
@@ -214,6 +235,9 @@ function renderMenu(){
  $("timerBtn").textContent=timerOn?"⏱️ Timer: On":"⏱️ Timer: Off";
 }
 function start(level){
+ const playerName=$("playerName").value.trim().slice(0,24);
+ if(!playerName){$("playerName").focus();$("playerName").placeholder="Please enter your name first";return;}
+ store.set("player_name",playerName);
  const keys=level==="all"?["easy","medium","hard"]:[level];
  const questions=keys.flatMap(k=>shuffle(BANK[k]).map(row=>({
   text:row[0],answer:row[1],options:shuffle(row.slice(1,5)),fact:row[5],level:k
@@ -301,6 +325,42 @@ function finish(){
   $("review").appendChild(d);
  });
  show("results");if(stars>=2)beep([523,659,784,1047]);
+ submitGlobalScore();
+}
+async function submitGlobalScore(){
+ const playerName=(store.get("player_name")||$("playerName").value||"Player").trim().slice(0,24);
+ const levelName=game.level==="all"?"All levels":LEVELS[game.level].name;
+ try{
+  const {error}=await db.from("leaderboard").insert({player_name:playerName,score:game.score,difficulty:levelName});
+  if(error)throw error;
+  $("bestText").textContent += " · Score submitted to global leaderboard!";
+ }catch(error){
+  console.error("Score submission failed:",error);
+  $("bestText").textContent += " · Online score could not be submitted; your result is still shown on this device.";
+ }
+ await renderLeaderboard();
+}
+async function renderLeaderboard(){
+ const target=$("leaderboard");
+ if(!target)return;
+ target.innerHTML='<p class="leader-note">Loading global scores...</p>';
+ try{
+  const {data,error}=await db.from("leaderboard").select("player_name,score,difficulty").order("score",{ascending:false}).limit(10);
+  if(error)throw error;
+  if(!data||data.length===0){target.innerHTML='<p class="leader-note">No scores yet. Be the first to play!</p>';return;}
+  const table=document.createElement("table");table.className="leader-table";
+  const thead=document.createElement("thead");thead.innerHTML="<tr><th>Rank</th><th>Player</th><th>Score</th><th>Level</th></tr>";table.appendChild(thead);
+  const tbody=document.createElement("tbody");
+  data.forEach((entry,i)=>{
+   const tr=document.createElement("tr");
+   [i+1,entry.player_name,entry.score,entry.difficulty||"—"].forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.appendChild(td);});
+   tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);target.replaceChildren(table);
+ }catch(error){
+  console.error("Leaderboard loading failed:",error);
+  target.innerHTML='<p class="leader-note">Leaderboard is temporarily unavailable. Check your internet connection and tap Refresh.</p>';
+ }
 }
 function home(){clearInterval(tick);game=null;renderMenu();show("welcome")}
 $("next").onclick=()=>{
@@ -320,7 +380,11 @@ $("reviewBtn").onclick=()=>{
  const open=$("review").classList.toggle("show");
  $("reviewBtn").textContent=open?"🙈 Hide answers":"📖 Review answers";
 };
+const savedPlayerName=store.get("player_name");
+if(savedPlayerName)$("playerName").value=savedPlayerName;
+$("refreshBoard").onclick=renderLeaderboard;
 renderMenu();
+renderLeaderboard();
 </script>
 </body>
 </html>
